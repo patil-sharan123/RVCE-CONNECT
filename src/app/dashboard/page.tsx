@@ -1,4 +1,6 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
-export default async function Dashboard(){if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)redirect('/login');const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect('/login');const {data:profile}=await db.from('profiles').select('full_name,role').eq('id',user.id).single();return <main className="shell"><section className="page-head"><span className="eyebrow">YOUR RVCE NETWORK</span><h1>Welcome{profile?.full_name?`, ${profile.full_name.split(' ')[0]}`:''}.</h1><p>Your community is ready when you are.</p></section><div className="stats"><div className="stat"><b>Explore alumni</b><span>Find verified alumni across fields and companies.</span><p><Link href="/directory" className="btn small">Open directory</Link></p></div><div className="stat"><b>Opportunities</b><span>See internships, events, and roles from your network.</span><p><Link href="/opportunities" className="btn light small">Browse opportunities</Link></p></div><div className="stat"><b>Your profile</b><span>Keep your RVCE details up to date.</span><p><Link href="/profile" className="btn light small">Manage profile</Link></p></div></div></main>}
+import { requireMember } from '@/lib/auth';
+export default async function Dashboard() {
+  const { profile } = await requireMember();
+  redirect(profile.role === 'alumni' ? '/alumni/dashboard' : profile.role === 'student' ? '/student/dashboard' : '/login');
+}

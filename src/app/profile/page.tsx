@@ -1,4 +1,30 @@
-'use client';
-import { FormEvent, useEffect, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
-export default function Profile(){const [msg,setMsg]=useState('');const [values,setValues]=useState({full_name:'',department:'',graduation_year:''});useEffect(()=>{(async()=>{try{const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user){location.href='/login';return}const {data}=await db.from('profiles').select('full_name,department,graduation_year').eq('id',user.id).single();if(data)setValues({full_name:data.full_name||'',department:data.department||'',graduation_year:data.graduation_year?String(data.graduation_year):''})}catch(e){setMsg(e instanceof Error?e.message:'Supabase not configured')}})()},[]);async function save(e:FormEvent){e.preventDefault();try{const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user)throw new Error('Please sign in again.');const {error}=await db.from('profiles').update({full_name:values.full_name,department:values.department||null,graduation_year:values.graduation_year?Number(values.graduation_year):null}).eq('id',user.id);if(error)throw error;setMsg('Profile saved.')}catch(e){setMsg(e instanceof Error?e.message:'Unable to save profile.')}}return <main className="shell" style={{maxWidth:720}}><section className="page-head"><span className="eyebrow">YOUR DETAILS</span><h1>My profile.</h1><p>Update the basics associated with your RVCE account.</p></section><form className="card" onSubmit={save} style={{display:'grid',gap:14}}><label>Full name<input className="field" style={{display:'block',width:'100%',marginTop:6}} required value={values.full_name} onChange={e=>setValues({...values,full_name:e.target.value})}/></label><label>Department / branch<input className="field" style={{display:'block',width:'100%',marginTop:6}} value={values.department} onChange={e=>setValues({...values,department:e.target.value})}/></label><label>Graduation year<input className="field" style={{display:'block',width:'100%',marginTop:6}} type="number" min="1960" max="2100" value={values.graduation_year} onChange={e=>setValues({...values,graduation_year:e.target.value})}/></label><div><button className="btn">Save profile</button>{msg&&<span role="status" style={{marginLeft:12,color:'#315d3d',fontSize:13}}>{msg}</span>}</div></form></main>}
+﻿'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+export default function ProfileRoute() {
+  const router = useRouter();
+  const [message, setMessage] = useState('Loading your profile…');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/profile', { cache: 'no-store' })
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error?.message || 'Please sign in.');
+        if (!active) return;
+        const profile = result.data.profile;
+        const complete = profile.profile_completed && profile.department && profile.graduation_year;
+        router.replace(profile.role === 'alumni'
+          ? (complete ? '/alumni/profile/edit' : '/onboarding/alumni')
+          : (complete ? '/student/profile' : '/onboarding/student'));
+      })
+      .catch(error => {
+        if (active) setMessage(error instanceof Error ? error.message : 'Please sign in.');
+      });
+    return () => { active = false; };
+  }, [router]);
+
+  return <main className="shell" style={{ paddingTop: 50 }}><p role="status">{message}</p></main>;
+}

@@ -1,53 +1,71 @@
-# RVCE Connect
+# RVCE Nexus
 
-A Next.js application for the RVCE student and alumni community. The current MVP includes a responsive public landing page, Supabase authentication, a directory of approved and visible alumni, opportunities, profile basics, connection request records, and a PostgreSQL schema with row-level security.
+RVCE Nexus is a Next.js App Router application backed by Supabase Auth and PostgreSQL. It provides student/alumni profiles and discovery, connection and mentorship requests, opportunities, notifications, moderation APIs, and a Socket.IO messaging server. The implementation uses Supabase rather than introducing a separate Express/Prisma service.
 
-## Requirements
+## Requirements and local setup
 
 - Node.js 20 LTS and npm
-- A Supabase project
-- Windows PowerShell (commands below also work in a terminal with npm)
+- A Supabase project with PostgreSQL and Auth enabled
 
-## Run locally
-
-1. Install packages: `npm install`
+1. Install dependencies with `npm install`.
 2. Copy `.env.example` to `.env.local`.
-3. In Supabase project settings, copy the project URL and anon/public key into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-4. In Supabase SQL Editor, run `supabase/migrations/202610250001_initial.sql`.
-5. Start the application: `npm run dev`
-6. Open `http://localhost:3000`.
+3. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `COLLEGE_EMAIL_DOMAIN`. Keep the domain aligned with the `app_settings.college_email_domain` database setting; the default assumption is `rvce.edu.in`.
+4. Apply the migrations below, in order, to a **development or staging** Supabase project.
+5. Configure Supabase Auth's site URL and redirect allowlist for `http://localhost:3000`; enable email confirmation for signup.
+6. Run `npm run dev`, then open `http://localhost:3000`.
 
-The app does not require or use a service-role key. Do not put secret keys in `NEXT_PUBLIC_*` variables. Supabase Auth email confirmation can be configured under Authentication → URL Configuration; use `http://localhost:3000` locally and your production URL after deployment.
+The app does not need a Supabase service-role key. Never expose a secret key through a `NEXT_PUBLIC_*` variable or commit `.env.local`. Signup domain validation runs in the API and in the database. If you choose a different college domain, update both configurations.
 
-## Features
+## Database migrations
 
-- `/` public introduction; `/about`, `/privacy`, and `/terms` information pages.
-- `/login` student sign-up and sign-in through Supabase Auth.
-- `/dashboard`, `/profile`, `/directory`, `/requests`, and `/opportunities` member pages.
-- The directory only returns profiles marked approved and visible. Profile cards contain professional information, not private email or phone fields.
-- RLS protects profile, alumni, opportunity, request, notification, report, and admin audit records. Connection creation and responses are validated by database functions.
-- The migration seeds an editable domain taxonomy. Add companies, alumni, and skills through authenticated administrator operations or Supabase SQL.
+Apply these files in lexicographic order (the first three are the original application schema):
 
-## Admin and alumni onboarding
+1. `supabase/migrations/202610250001_initial.sql`
+2. `supabase/migrations/202610250002_profiles_and_search.sql`
+3. `supabase/migrations/202610250003_onboarding_and_directory.sql`
+4. `supabase/migrations/202612090001_signup_domain.sql`
+5. `supabase/migrations/202612090002_profile_photos.sql`
+6. `supabase/migrations/202612090003_discovery_search.sql`
+7. `supabase/migrations/202612090004_connections_and_messaging.sql`
+8. `supabase/migrations/202612090005_messaging.sql`
+9. `supabase/migrations/202612090006_admin_and_reports.sql`
 
-Self-registration creates a student account only. Admin role and verification state cannot be changed by users. A trusted administrator must provision an administrator account through a controlled Supabase procedure, verify alumni claims, and assign the alumni role after checking the person’s identity and graduation details. Do not promote accounts based only on user-supplied metadata. Admin dashboard and CSV import UI are not yet implemented; use reviewed, controlled database operations until that workflow is added.
+The schema relies on RLS and database RPCs for protected changes. Do not apply unreviewed migrations to production. Provision the first admin through controlled Supabase operations; user signup metadata cannot grant admin access. Review alumni claims before approval. The migrations initialize configuration/taxonomy but do not create a set of usable Auth accounts or a demo dataset; create test accounts through the signup flow in a non-production project.
 
-## Database and storage
+## App routes and capabilities
 
-The initial migration creates normalized profiles, alumni details, reusable companies/domains/skills, connection requests, opportunities, notifications, reports, and admin audit tables with indexes and RLS policies. It does not create a public storage bucket: profile image upload should be enabled only after adding an authenticated, owner-scoped bucket policy. Migration updates should be added as new timestamped SQL files.
+- `/login`, `/signup`, `/forgot-password`, and `/reset-password`: Supabase Auth registration, confirmation, sign-in, and recovery.
+- `/onboarding/student`, `/onboarding/alumni`, `/student/profile`, `/alumni/profile/edit`, `/alumni/preview`, and `/settings/privacy`: member profile and visibility controls.
+- `/student/alumni-network`, `/student/alumni/[id]`, `/directory`, and `/alumni/[id]`: approved alumni discovery and profiles.
+- `/requests`: connection/mentorship request management.
+- `/opportunities`: paginated opportunities and filters.
+- Authenticated REST and Socket.IO messaging, notifications, reports, and admin moderation are available as APIs. There is no messaging, notification, or admin UI in the existing frontend.
 
-## Validation
+Profiles can upload JPEG, PNG, or WebP images up to 3 MB. Public discovery masks contact fields unless their owner enables the corresponding visibility options. Alumni remain hidden until approved. Messaging APIs and sockets require an active account and an accepted connection; database RPCs enforce participant/connection rules.
 
-- `npm run typecheck` checks TypeScript.
-- `npm run lint` runs Next.js linting.
-- `npm run build` creates the production build.
+## API contract
 
-No automated test suite is included yet. Test privileged role assignment, profile visibility, request creation, duplicate prevention, and opportunity moderation against a non-production Supabase project before deployment.
+REST endpoints use `/api`. Successful responses have `{ "data": ..., "requestId": "..." }` (and optional `meta` pagination); errors have `{ "error": { "code": "...", "message": "...", "fieldErrors": ... }, "requestId": "..." }`. Public routes are health and signup; all other member endpoints require the Supabase session. Admin routes require an admin profile. See [docs/openapi.yaml](./docs/openapi.yaml) for the OpenAPI contract and [docs/FEATURE-CHECKLIST.md](./docs/FEATURE-CHECKLIST.md) for UI-to-endpoint mapping.
 
-## Deploy to Vercel
+The custom Node server runs Next.js and Socket.IO on the same origin. Socket clients authenticate with a Supabase access token in the Socket.IO `auth.accessToken` field; `message:send` accepts `{ conversation_id, body }`, emits `message:new` to the recipient, and returns an acknowledgement. REST remains the history/send fallback.
 
-Import the repository into Vercel, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in project environment settings, run the migration against the intended Supabase project, and deploy. Configure the production domain in Supabase Auth redirect settings. Confirm RLS policies and auth confirmation behavior in a staging deployment before inviting users.
+## Commands and tests
 
-## Git workflow
+- `npm run dev` — local Next.js + Socket.IO server
+- `npm run build` — production build
+- `npm start` — production Next.js + Socket.IO server
+- `npm run typecheck` — TypeScript check
+- `npm run lint` — ESLint via Next.js
+- `npm test` — Vitest policy and API-flow tests
 
-Create a branch per change, review the migration and RLS changes together with the application code, and never commit `.env.local`. Keep migration files immutable once applied; add a follow-up migration for changes.
+Tests mock Supabase to cover signup-domain enforcement, a connection request, and REST message sending. A configured Supabase project is required to exercise the database RPCs and RLS end-to-end. Validate migrations, storage policies, signup confirmation, request acceptance, connected-only messaging, and admin permissions against a non-production project before launch.
+
+`GET /api/health` reports application status and database reachability; it returns a non-success status when required Supabase schema/configuration is unavailable.
+
+## Deployment
+
+Deploy the Next.js app and custom Node server to a Node-capable host (for example a VPS or Render service). The Socket.IO server requires a persistent Node process; serverless-only hosting must use a separate compatible WebSocket service or disable realtime and retain REST messaging. Configure all environment variables in the host, use the deployed origin for `NEXT_PUBLIC_SITE_URL`, set the Supabase Auth redirect allowlist, apply migrations to the intended Supabase project, and verify health and authenticated flows in staging before inviting users.
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md) for the frontend integration changes.
