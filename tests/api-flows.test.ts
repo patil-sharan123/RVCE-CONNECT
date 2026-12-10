@@ -71,6 +71,63 @@ describe('auth, request, and messaging API flows', () => {
     }));
   });
 
+  it('passes the alumni account type through to Supabase Auth at signup', async () => {
+    const response = await signup(post('/api/auth/signup', {
+      full_name: 'Alumni Example',
+      email: 'alumni@rvce.edu.in',
+      password: 'strong-password',
+      role: 'alumni',
+    }));
+    expect(response.status).toBe(201);
+    expect(mocks.signUp).toHaveBeenCalledWith(expect.objectContaining({
+      options: { data: { full_name: 'Alumni Example', role: 'alumni' }, emailRedirectTo: expect.any(String) },
+    }));
+  });
+
+  it('explains when Supabase rate-limits signup confirmation emails', async () => {
+    mocks.signUp.mockResolvedValue({
+      data: { session: null },
+      error: { code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' },
+    });
+
+    const response = await signup(post('/api/auth/signup', {
+      full_name: 'Alumni Example',
+      email: 'alumni@rvce.edu.in',
+      password: 'strong-password',
+      role: 'alumni',
+    }));
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: 'SIGNUP_EMAIL_RATE_LIMITED',
+        message: expect.stringContaining('Too many confirmation emails'),
+      },
+    });
+  });
+
+  it('explains when the SMTP provider rejects its credentials', async () => {
+    mocks.signUp.mockResolvedValue({
+      data: { session: null },
+      error: { code: 'unexpected_failure', message: '535 "Authentication credentials invalid"' },
+    });
+
+    const response = await signup(post('/api/auth/signup', {
+      full_name: 'Alumni Example',
+      email: 'alumni@rvce.edu.in',
+      password: 'strong-password',
+      role: 'alumni',
+    }));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: 'SIGNUP_EMAIL_PROVIDER_AUTH_FAILED',
+        message: expect.stringContaining('valid Resend API key'),
+      },
+    });
+  });
+
   it('creates a validated connection request through the service RPC', async () => {
     const response = await createRequest(post('/api/requests', {
       alumni_id: alumniId,

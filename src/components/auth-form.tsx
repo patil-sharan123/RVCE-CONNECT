@@ -69,7 +69,7 @@ export default function AuthForm({ initialMode = 'login' }: { initialMode?: 'log
               </label>
             </div>
           </fieldset>
-          <p style={{ fontSize: 12, color: '#75837a', margin: 0 }}>Alumni profiles remain private until an administrator approves verification.</p>
+          <p style={{ fontSize: 12, color: '#75837a', margin: 0 }}>Your account type is set at signup and does not change when you sign in. Alumni profiles remain private until an administrator approves verification.</p>
         </>}
         <label className="auth-field-label">Email address<input className="field" name="email" type="email" autoComplete="email" required /></label>
         <label className="auth-field-label">Password<input className="field" name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} required /></label>

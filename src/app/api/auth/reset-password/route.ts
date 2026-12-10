@@ -1,13 +1,18 @@
 import { NextRequest } from 'next/server';
 import { apiError, apiSuccess, logApiError } from '@/lib/api-response';
 import { createClient } from '@/lib/supabase/server';
+import { getVerifiedRequestUserId } from '@/lib/request-auth';
 import { passwordResetSchema } from '@/lib/validation';
 
 export async function POST(request: NextRequest) {
   const requestId = request.headers.get('x-request-id') || crypto.randomUUID();
   const db = await createClient();
-  const { data: { user }, error: authError } = await db.auth.getUser();
-  if (authError || !user) return apiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in using your password reset link.', requestId);
+  const verifiedUserId = await getVerifiedRequestUserId();
+  if (verifiedUserId === null) return apiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in using your password reset link.', requestId);
+  if (verifiedUserId === undefined) {
+    const { data: { user }, error: authError } = await db.auth.getUser();
+    if (authError || !user) return apiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in using your password reset link.', requestId);
+  }
 
   let body: unknown;
   try {

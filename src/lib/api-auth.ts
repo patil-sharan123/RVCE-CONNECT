@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiError, logApiError } from '@/lib/api-response';
 import { createClient } from '@/lib/supabase/server';
+import { getVerifiedRequestUserId } from '@/lib/request-auth';
 
 type ApiDatabase = Awaited<ReturnType<typeof createClient>>;
 type ApiProfile = {
@@ -21,14 +22,23 @@ type ApiMemberResult = { member: ApiMember; response?: never } | { member?: neve
 export async function getApiMember(requestId: string, roles?: ApiProfile['role'][]): Promise<ApiMemberResult> {
   try {
     const db = await createClient();
-    const { data: { user }, error: authError } = await db.auth.getUser();
-    if (authError || !user) {
+    const verifiedUserId = await getVerifiedRequestUserId();
+    let userId: string;
+    if (verifiedUserId === undefined) {
+      const { data: { user }, error: authError } = await db.auth.getUser();
+      if (authError || !user) {
+        return { response: apiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in to continue.', requestId) };
+      }
+      userId = user.id;
+    } else if (verifiedUserId === null) {
       return { response: apiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in to continue.', requestId) };
+    } else {
+      userId = verifiedUserId;
     }
 
     const { data: profile, error } = await db.from('profiles')
       .select('id,full_name,role,account_status')
-      .eq('id', user.id)
+      .eq('id', userId)
       .maybeSingle();
     if (error) throw error;
     if (!profile) {
@@ -40,7 +50,7 @@ export async function getApiMember(requestId: string, roles?: ApiProfile['role']
     if (roles && !roles.includes(profile.role)) {
       return { response: apiError(403, 'ROLE_NOT_ALLOWED', 'This account cannot perform that action.', requestId) };
     }
-    return { member: { db, user: { id: user.id }, profile } };
+    return { member: { db, user: { id: userId }, profile } };
   } catch (error) {
     logApiError(requestId, 'api-auth', error);
     return { response: apiError(503, 'AUTH_UNAVAILABLE', 'Unable to verify your account right now.', requestId) };

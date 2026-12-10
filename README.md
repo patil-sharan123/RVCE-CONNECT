@@ -4,7 +4,7 @@ RVCE Nexus is a Next.js App Router application backed by Supabase Auth and Postg
 
 ## Requirements and local setup
 
-- Node.js 20 LTS and npm
+- Node.js 24 LTS and npm
 - A Supabase project with PostgreSQL and Auth enabled
 
 1. Install dependencies with `npm install`.
@@ -29,6 +29,8 @@ Apply these files in lexicographic order (the first three are the original appli
 7. `supabase/migrations/202612090004_connections_and_messaging.sql`
 8. `supabase/migrations/202612090005_messaging.sql`
 9. `supabase/migrations/202612090006_admin_and_reports.sql`
+10. `supabase/migrations/202612100001_alumni_signup_role.sql`
+11. `supabase/migrations/202612100002_derive_profile_completion.sql`
 
 The schema relies on RLS and database RPCs for protected changes. Do not apply unreviewed migrations to production. Provision the first admin through controlled Supabase operations; user signup metadata cannot grant admin access. Review alumni claims before approval. The migrations initialize configuration/taxonomy but do not create a set of usable Auth accounts or a demo dataset; create test accounts through the signup flow in a non-production project.
 
@@ -36,12 +38,15 @@ The schema relies on RLS and database RPCs for protected changes. Do not apply u
 
 - `/login`, `/signup`, `/forgot-password`, and `/reset-password`: Supabase Auth registration, confirmation, sign-in, and recovery.
 - `/onboarding/student`, `/onboarding/alumni`, `/student/profile`, `/alumni/profile/edit`, `/alumni/preview`, and `/settings/privacy`: member profile and visibility controls.
+- `/admin/alumni`: administrator review queue for approving completed alumni profiles.
 - `/student/alumni-network`, `/student/alumni/[id]`, `/directory`, and `/alumni/[id]`: approved alumni discovery and profiles.
 - `/requests`: connection/mentorship request management.
 - `/opportunities`: paginated opportunities and filters.
-- Authenticated REST and Socket.IO messaging, notifications, reports, and admin moderation are available as APIs. There is no messaging, notification, or admin UI in the existing frontend.
+- Authenticated REST and Socket.IO messaging, notifications, reports, and admin moderation are available as APIs. The frontend includes alumni review but no messaging, notification, or report/user moderation UI.
 
-Profiles can upload JPEG, PNG, or WebP images up to 3 MB. Public discovery masks contact fields unless their owner enables the corresponding visibility options. Alumni remain hidden until approved. Messaging APIs and sockets require an active account and an accepted connection; database RPCs enforce participant/connection rules.
+After sign-in, students with completed profiles go directly to alumni search; students who still need to add their name, branch, and graduation year are sent to onboarding first. Saving that profile opens alumni search, where students can filter by company and branch. Alumni can save their academic and professional details through onboarding or the profile editor.
+
+Profiles can upload JPEG, PNG, or WebP images up to 3 MB. Public discovery masks contact fields unless their owner enables the corresponding visibility options. Alumni remain hidden until approved and must enable directory visibility. Use `/admin/alumni` to review pending profiles; the migrations do not include demo alumni accounts. Messaging APIs and sockets require an active account and an accepted connection; database RPCs enforce participant/connection rules.
 
 ## API contract
 
@@ -64,7 +69,11 @@ Tests mock Supabase to cover signup-domain enforcement, a connection request, an
 
 ## Deployment
 
-Deploy the Next.js app and custom Node server to a Node-capable host (for example a VPS or Render service). The Socket.IO server requires a persistent Node process; serverless-only hosting must use a separate compatible WebSocket service or disable realtime and retain REST messaging. Configure all environment variables in the host, use the deployed origin for `NEXT_PUBLIC_SITE_URL`, set the Supabase Auth redirect allowlist, apply migrations to the intended Supabase project, and verify health and authenticated flows in staging before inviting users.
+The repository includes a Render Blueprint in `render.yaml`. Push the repository to GitHub, create a Blueprint in Render from that repository, and enter `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` when prompted. Use the Supabase project URL and its public anon/publishable key; never use a service-role or secret key. The Blueprint builds with `npm ci && npm run build`, starts with `npm start`, and checks `/api/health`.
+
+After Render creates the service, copy its public URL into Supabase **Authentication → URL Configuration** as the Site URL, and add `<site-url>/auth/callback` and `<site-url>/reset-password` to the redirect URL allowlist. The Blueprint sets `NEXT_PUBLIC_SITE_URL` to the service URL and `COLLEGE_EMAIL_DOMAIN` to `rvce.edu.in`; change the latter in Render if the Supabase `app_settings.college_email_domain` value is different.
+
+The Blueprint uses Render's free web-service plan to avoid unexpected charges. Free services can spin down after inactivity, delaying the next request and interrupting live Socket.IO sessions; choose a paid always-on plan if uninterrupted realtime messaging is required. The Socket.IO server needs a persistent Node process, so do not deploy this app as a serverless-only service. The existing Supabase schema is already provisioned; do not reapply the SQL migrations just for hosting. Verify `/api/health`, signup, login, alumni approval, and directory search after deployment.
 
 ## Changelog
 

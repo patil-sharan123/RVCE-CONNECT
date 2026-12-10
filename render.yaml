@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: rvce-connect
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        fromService:
+          type: web
+          name: rvce-connect
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: COLLEGE_EMAIL_DOMAIN
+        value: rvce.edu.in

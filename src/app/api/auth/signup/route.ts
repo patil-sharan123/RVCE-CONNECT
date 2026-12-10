@@ -41,6 +41,22 @@ export async function POST(request: NextRequest) {
     });
     if (error) {
       logApiError(requestId, '/api/auth/signup', error);
+      if (error.code === 'over_email_send_rate_limit') {
+        return apiError(
+          429,
+          'SIGNUP_EMAIL_RATE_LIMITED',
+          'Too many confirmation emails have been requested. Please wait before trying again, or contact the administrator to configure email delivery.',
+          requestId,
+        );
+      }
+      if (/535\b|authentication credentials invalid/i.test(error.message)) {
+        return apiError(
+          503,
+          'SIGNUP_EMAIL_PROVIDER_AUTH_FAILED',
+          'The confirmation email provider rejected its SMTP credentials. The project administrator must replace the SMTP password with a valid Resend API key before signup can continue.',
+          requestId,
+        );
+      }
       return apiError(400, 'SIGNUP_FAILED', 'Unable to create the account. Check your details or try signing in.', requestId);
     }
 

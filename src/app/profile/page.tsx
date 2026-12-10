@@ -16,9 +16,11 @@ export default function ProfileRoute() {
         if (!active) return;
         const profile = result.data.profile;
         const complete = profile.profile_completed && profile.department && profile.graduation_year;
-        router.replace(profile.role === 'alumni'
-          ? (complete ? '/alumni/profile/edit' : '/onboarding/alumni')
-          : (complete ? '/student/profile' : '/onboarding/student'));
+        router.replace(profile.role === 'admin'
+          ? '/admin/alumni'
+          : profile.role === 'alumni'
+            ? (complete ? '/alumni/profile/edit' : '/onboarding/alumni')
+            : (complete ? '/student/profile' : '/onboarding/student'));
       })
       .catch(error => {
         if (active) setMessage(error instanceof Error ? error.message : 'Please sign in.');

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
 
 type SearchResult = {
@@ -27,7 +28,10 @@ const value = (params: Params, key: string) => Array.isArray(params[key]) ? para
 const searchText = (params: Params, key: string) => value(params, key).trim().slice(0, 120);
 
 export default async function StudentAlumniNetwork({ searchParams }: { searchParams: Promise<Params> }) {
-  const { db } = await requireRole('student');
+  const { db, profile } = await requireRole('student');
+  if (!profile.profile_completed || !profile.department || !profile.graduation_year) {
+    redirect('/onboarding/student');
+  }
   const params = await searchParams;
   const company = searchText(params, 'company');
   const course = searchText(params, 'course');
@@ -65,13 +69,13 @@ export default async function StudentAlumniNetwork({ searchParams }: { searchPar
   };
 
   return <main className="shell">
-    <section className="page-head"><span className="eyebrow">RVCE ALUMNI NETWORK</span><h1>Find alumni who’ve been there.</h1><p>Search by company or course, then refine by graduation year, domain, and role.</p></section>
+    <section className="page-head"><span className="eyebrow">RVCE ALUMNI NETWORK</span><h1>Find alumni who’ve been there.</h1><p>Search by company or branch, then refine by graduation year, domain, and role.</p></section>
     <form className="network-search card" action="/student/alumni-network" method="get">
       <label>Company name
         <input className="field" name="company" defaultValue={company} placeholder="e.g. Google" />
       </label>
-      <label>Course or department
-        <input className="field" name="course" defaultValue={course} placeholder="e.g. Computer Science" />
+      <label>Branch or department
+        <input className="field" name="course" defaultValue={course} placeholder="e.g. Computer Science and Engineering" />
       </label>
       <label>Graduation year
         <input className="field" name="graduation_year" type="number" min="1960" max="2100" defaultValue={graduationYearText} placeholder="Any year" />
@@ -96,7 +100,7 @@ export default async function StudentAlumniNetwork({ searchParams }: { searchPar
     </form>
 
     {error ? <div className="empty card" role="alert">The alumni directory is temporarily unavailable. Please try again later.</div> : people.length === 0 ?
-      <div className="empty card"><h2>No matching alumni found</h2><p>Try a different company, course, or filter.</p></div> : <>
+      <div className="empty card"><h2>No matching alumni found</h2><p>Try a different filter. Only completed, approved alumni profiles with directory visibility enabled appear here; there may not be any yet.</p></div> : <>
         <div className="results-heading"><p>{count} {count === 1 ? 'alumnus' : 'alumni'} found</p><span>Page {page} of {pages}</span></div>
         <div className="network-results">
           {people.map(person => <article className="card alumni-card" key={person.user_id}>
