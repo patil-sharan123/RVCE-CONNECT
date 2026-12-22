@@ -1,6 +1,7 @@
 'use client';
 import { FormEvent, useState } from 'react';
 import { connectionRequestSchema } from '@/lib/validation';
+import { MessageCircle } from 'lucide-react';
 export function ConnectionForm({alumniId,mentorshipAvailable}:{alumniId:string;mentorshipAvailable:boolean}){
   const [message,setMessage]=useState('');
   const [error,setError]=useState(false);
@@ -19,7 +20,7 @@ export function ConnectionForm({alumniId,mentorshipAvailable}:{alumniId:string;m
     finally{setBusy(false);}
   }
   return <form className="card" onSubmit={send} style={{display:'grid',gap:13,marginBottom:50}}>
-    <h2 style={{font:'700 20px Manrope',margin:0}}>Start a conversation</h2>
+    <h2 className="connection-form-title"><span className="connection-form-icon"><MessageCircle size={18}/></span>Start a conversation</h2>
     <p style={{color:'#75837a',margin:0}}>Your contact details remain private. The alumnus will receive your message in their requests.</p>
     <select className="field" name="type"><option value="connection">Connection request</option>{mentorshipAvailable&&<option value="mentorship">Mentorship request</option>}</select>
     <input className="field" name="purpose" minLength={3} maxLength={120} required placeholder="Purpose (e.g. Career advice)"/>

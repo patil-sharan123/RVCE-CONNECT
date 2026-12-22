@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { RequestResponse } from '@/components/request-response';
+import { OpenChatButton } from '@/components/open-chat-button';
 import { requireMember } from '@/lib/auth';
 
 type RequestRow = {
@@ -10,7 +11,9 @@ type RequestRow = {
   message: string;
   status: string;
   created_at: string;
+  student_id: string;
   student_name: string;
+  alumni_id: string;
   alumni_name: string;
   connection_id: string | null;
   connection_status: string | null;
@@ -34,7 +37,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return <main className="shell">
-    <section className="page-head"><span className="eyebrow">YOUR CONNECTIONS</span><h1>Requests.</h1><p>Keep track of connection and mentorship requests.</p></section>
+    <section className="page-head"><span className="eyebrow">YOUR CONNECTIONS</span><h1>Connection requests</h1><p>Review requests you’ve sent or received, see their status, and manage your connections.</p></section>
     {error ? <div className="empty card" role="alert">Your requests are temporarily unavailable. Please try again later.</div> :
       requests.length === 0 ? <div className="empty card"><h3>No requests yet</h3><p>When you send or receive a request, it’ll appear here.</p></div> :
       <>
@@ -47,6 +50,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
           <p>{request.request_type === 'mentorship' ? 'Mentorship request' : 'Connection request'} · {request.purpose}</p>
           <p className="summary">“{request.message}”</p>
           <div className="card-bottom"><span>{new Date(request.created_at).toLocaleDateString()}</span><span>{request.request_type}</span></div>
+          {request.status === 'accepted' && <div className="request-chat-action"><OpenChatButton userId={role === 'student' ? request.alumni_id : request.student_id}/><span>Continue your conversation with {role === 'student' ? request.alumni_name : request.student_name}</span></div>}
           <RequestResponse id={request.request_id} role={role} status={request.status}
             connectionId={request.connection_id} connectionStatus={request.connection_status} />
         </article>)}</div>

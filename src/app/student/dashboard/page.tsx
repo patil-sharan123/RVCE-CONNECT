@@ -12,6 +12,6 @@ export default async function StudentDashboard() {
       <div className="stat"><b>Opportunities</b><span>See internships, events, and roles shared by your network.</span><p><Link href="/opportunities" className="btn light small">Browse opportunities</Link></p></div>
       <div className="stat"><b>Your profile</b><span>Keep your RVCE details up to date.</span><p><Link href="/student/profile" className="btn light small">Edit profile</Link></p></div>
     </div>
-    <p style={{ marginTop: 20 }}><Link href="/requests">View your connection requests</Link></p>
+    <section className="request-shortcut"><div className="request-shortcut-icon" aria-hidden="true">↗</div><div><h2>Connection requests</h2><p>Review requests you’ve sent or received and manage your connections.</p></div><Link href="/requests" className="btn small">View connection requests <span aria-hidden="true">→</span></Link></section>
   </main>;
 }

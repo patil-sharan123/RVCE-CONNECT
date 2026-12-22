@@ -53,8 +53,8 @@ export default function AuthForm({ initialMode = 'login' }: { initialMode?: 'log
   return <main className="shell auth-shell">
     <section className="card auth-card">
       <span className="eyebrow">YOUR RVCE NETWORK</span>
-      <h1 style={{ font: '750 30px Manrope', margin: '18px 0 7px' }}>{mode === 'login' ? 'Welcome back' : 'Join the community'}</h1>
-      <p style={{ color: '#75837a', marginTop: 0 }}>{mode === 'login' ? 'Sign in to continue to RVCE Nexus.' : 'Create an account to get started.'}</p>
+      <h1 style={{ fontWeight: 700, fontSize: 28, letterSpacing: '-0.03em', margin: '18px 0 6px' }}>{mode === 'login' ? 'Welcome back' : 'Join the community'}</h1>
+      <p style={{ color: 'var(--muted)', marginTop: 0, fontSize: 14 }}>{mode === 'login' ? 'Sign in to continue to RVCE Nexus.' : 'Create an account to get started.'}</p>
       <form className="auth-form" onSubmit={submit}>
         {mode === 'signup' && <>
           <label className="auth-field-label">Full name<input className="field" name="name" autoComplete="name" maxLength={120} required /></label>
@@ -69,21 +69,21 @@ export default function AuthForm({ initialMode = 'login' }: { initialMode?: 'log
               </label>
             </div>
           </fieldset>
-          <p style={{ fontSize: 12, color: '#75837a', margin: 0 }}>Your account type is set at signup and does not change when you sign in. Alumni profiles remain private until an administrator approves verification.</p>
+          <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>Your account type is set at signup and does not change when you sign in. Alumni profiles remain private until an administrator approves verification.</p>
         </>}
         <label className="auth-field-label">Email address<input className="field" name="email" type="email" autoComplete="email" required /></label>
         <label className="auth-field-label">Password<input className="field" name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} required /></label>
         <button className="btn" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
       </form>
-      {message && <p role="status" style={{ color: '#315d3d', fontSize: 13 }}>{message}</p>}
-      <p style={{ fontSize: 13, color: '#75837a', marginTop: 22 }}>
+      {message && <p role="status" style={{ color: 'var(--ink)', fontSize: 13 }}>{message}</p>}
+      <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 22 }}>
         {mode === 'login' ? 'New to RVCE Nexus?' : 'Already have an account?'}{' '}
-        <button type="button" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')} style={{ border: 0, background: 'none', color: '#135c3b', fontWeight: 700, cursor: 'pointer' }}>
+        <button type="button" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')} style={{ border: 0, background: 'none', color: 'var(--ink)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>
           {mode === 'login' ? 'Create an account' : 'Sign in'}
         </button>
       </p>
-      {mode === 'login' && <p style={{ fontSize: 13, marginTop: 0 }}><Link href="/forgot-password">Forgot your password?</Link></p>}
-      <p style={{ fontSize: 12, color: '#859188' }}>By continuing, you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</p>
+      {mode === 'login' && <p style={{ fontSize: 13, marginTop: 0, color: 'var(--muted)' }}><Link href="/forgot-password">Forgot your password?</Link></p>}
+      <p style={{ fontSize: 12, color: 'var(--muted)' }}>By continuing, you agree to our <Link href="/terms" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Terms</Link> and <Link href="/privacy" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Privacy Policy</Link>.</p>
     </section>
   </main>;
 }

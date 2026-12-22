@@ -30,8 +30,8 @@ export default function ForgotPassword() {
 
   return <main className="shell auth-shell"><section className="card auth-card">
     <span className="eyebrow">ACCOUNT RECOVERY</span>
-    <h1 style={{ font: '750 30px Manrope', margin: '18px 0 7px' }}>Reset your password</h1>
-    <p style={{ color: '#75837a' }}>We’ll send a reset link if an account matches that email.</p>
+    <h1 style={{ fontWeight: 700, fontSize: 28, letterSpacing: '-0.03em', margin: '18px 0 6px' }}>Reset your password</h1>
+    <p style={{ color: 'var(--muted)', fontSize: 14 }}>We’ll send a reset link if an account matches that email.</p>
     <form className="auth-form" onSubmit={submit}>
       <label className="auth-field-label">Email address<input className="field" name="email" type="email" autoComplete="email" required /></label>
       <button className="btn" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'}</button>

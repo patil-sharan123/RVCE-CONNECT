@@ -46,21 +46,21 @@ export default async function Opportunities({ searchParams }: { searchParams: Pr
   }
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
-  return <main className="shell">
+  return <main className="shell opportunities-page">
     <section className="page-head"><span className="eyebrow"><BriefcaseBusiness size={13}/> FROM THE COMMUNITY</span><h1>Opportunities.</h1><p>Roles, internships, events, and mentorship shared by the RVCE network.</p></section>
     {errorMessage ? <div className="empty card" role="alert">{errorMessage}</div> :
       rows.length === 0 ? <div className="empty card"><h3>Nothing posted just yet</h3><p>Community opportunities will show up here after they’re approved.</p></div> :
       <>
-        <div className="grid">{rows.map(opportunity => {
+        <div className="grid opportunities-grid">{rows.map(opportunity => {
           const company = Array.isArray(opportunity.companies) ? opportunity.companies[0] : opportunity.companies;
           const poster = Array.isArray(opportunity.profiles) ? opportunity.profiles[0] : opportunity.profiles;
-          return <article className="card" key={opportunity.id}>
+          return <article className="card opportunity-card" key={opportunity.id}>
           <span className="pill">{opportunity.opportunity_type}</span>
           <h3 style={{ marginTop: 14 }}>{opportunity.title}</h3>
           <p>{company?.name || 'RVCE community'} · shared by {poster?.full_name || 'Alumnus'}</p>
           <p className="summary">{opportunity.description}</p>
           <div className="card-bottom"><span>{opportunity.deadline ? `Apply by ${new Date(opportunity.deadline).toLocaleDateString()}` : 'Open opportunity'}</span>
-            {opportunity.application_url && <a href={opportunity.application_url} rel="noreferrer" target="_blank" style={{ color: '#135c3b', fontWeight: 700 }}>Details <ArrowUpRight size={13}/></a>}
+            {opportunity.application_url && <a href={opportunity.application_url} rel="noreferrer" target="_blank" style={{ color: 'var(--ink)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>Details <ArrowUpRight size={13}/></a>}
           </div>
         </article>;
         })}</div>

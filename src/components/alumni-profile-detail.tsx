@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import Image from 'next/image';
 import { requireMember } from '@/lib/auth';
 import { ConnectionForm } from '@/components/connection-form';
+import { OpenChatButton } from '@/components/open-chat-button';
 import { ReportProfileForm } from '@/components/report-profile-form';
 
 type PublicProfile = {
@@ -42,6 +43,12 @@ export async function AlumniProfileDetail({ alumniId }: { alumniId: string }) {
   if (!data?.length) notFound();
   const person = data[0] as PublicProfile;
   const isOwner = person.user_id === user.id;
+  const { data: recentRequests } = profile.role === 'student'
+    ? await db.rpc('list_my_requests', { p_page: 1, p_page_size: 50, p_status: null })
+    : { data: [] };
+  const peerRequest = (recentRequests ?? []).find((item: { alumni_id: string }) => item.alumni_id === person.user_id);
+  const activeConnection = peerRequest?.connection_status === 'active';
+  const pendingRequest = peerRequest?.status === 'pending';
 
   return <main className="shell" style={{ maxWidth: 820, paddingBottom: 50 }}>
     <section className="page-head"><span className="eyebrow">{isOwner ? 'PUBLIC PROFILE PREVIEW' : 'VERIFIED RVCE ALUMNUS'}</span>
@@ -69,7 +76,7 @@ export async function AlumniProfileDetail({ alumniId }: { alumniId: string }) {
         <p>{person.phone_number ? <><span>Phone: </span><a href={`tel:${person.phone_number}`}>{person.phone_number}</a></> : 'Phone number not publicly shared.'}</p>
       </div>
     </section>
-    {!isOwner && profile.role === 'student' && <ConnectionForm alumniId={person.user_id} mentorshipAvailable={person.mentorship_available} />}
+    {!isOwner && profile.role === 'student' && (activeConnection ? <section className="card active-chat-card"><div><h2>You&apos;re connected</h2><p>Continue your conversation with {person.full_name}.</p></div><OpenChatButton userId={person.user_id}/></section> : pendingRequest ? <section className="card pending-chat-card"><h2>Request sent</h2><p>Your request to {person.full_name} is waiting for a response. Messaging will be available once it’s accepted.</p></section> : <ConnectionForm alumniId={person.user_id} mentorshipAvailable={person.mentorship_available} />)}
     {!isOwner && <ReportProfileForm targetId={person.user_id} />}
   </main>;
 }

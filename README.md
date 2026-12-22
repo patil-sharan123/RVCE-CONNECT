@@ -31,6 +31,9 @@ Apply these files in lexicographic order (the first three are the original appli
 9. `supabase/migrations/202612090006_admin_and_reports.sql`
 10. `supabase/migrations/202612100001_alumni_signup_role.sql`
 11. `supabase/migrations/202612100002_derive_profile_completion.sql`
+12. `supabase/migrations/202612230001_conversations_for_active_connections.sql`
+13. `supabase/migrations/202612230002_repair_accepted_request_connections.sql`
+14. `supabase/migrations/202612230003_fix_message_rpc_ambiguous_columns.sql`
 
 The schema relies on RLS and database RPCs for protected changes. Do not apply unreviewed migrations to production. Provision the first admin through controlled Supabase operations; user signup metadata cannot grant admin access. Review alumni claims before approval. The migrations initialize configuration/taxonomy but do not create a set of usable Auth accounts or a demo dataset; create test accounts through the signup flow in a non-production project.
 
@@ -69,7 +72,7 @@ Tests mock Supabase to cover signup-domain enforcement, a connection request, an
 
 ## Deployment
 
-The repository includes a Render Blueprint in `render.yaml`. Push the repository to GitHub, create a Blueprint in Render from that repository, and enter `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` when prompted. Use the Supabase project URL and its public anon/publishable key; never use a service-role or secret key. The Blueprint builds with `npm ci && npm run build`, starts with `npm start`, and checks `/api/health`.
+The repository includes a Render Blueprint in `render.yaml`. Push the repository to GitHub, create a Blueprint in Render from that repository, and enter `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` when prompted. Use the Supabase project URL and its public anon/publishable key; never use a service-role or secret key. The Blueprint builds with `npm ci --include=dev && npm run build`, starts with `npm start`, and checks `/api/health`.
 
 After Render creates the service, copy its public URL into Supabase **Authentication → URL Configuration** as the Site URL, and add `<site-url>/auth/callback` and `<site-url>/reset-password` to the redirect URL allowlist. The Blueprint sets `NEXT_PUBLIC_SITE_URL` to the service URL and `COLLEGE_EMAIL_DOMAIN` to `rvce.edu.in`; change the latter in Render if the Supabase `app_settings.college_email_domain` value is different.
 
