@@ -1,0 +1,447 @@
+openapi: 3.1.0
+info:
+  title: RVCE Nexus API
+  version: 1.0.0
+  description: REST endpoints for RVCE Nexus. Protected routes use the Supabase session cookie except Socket.IO, which accepts an access token in the handshake auth payload.
+servers:
+  - url: /api
+security:
+  - supabaseSession: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Check application and database readiness
+      responses:
+        '200':
+          description: Healthy application and database
+        '503':
+          description: Supabase configuration or schema unavailable
+  /auth/signup:
+    post:
+      security: []
+      summary: Register an RVCE student or alumnus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, email, password, role]
+              properties:
+                full_name: { type: string, maxLength: 120 }
+                email: { type: string, format: email, description: Must use COLLEGE_EMAIL_DOMAIN }
+                password: { type: string, minLength: 8, maxLength: 128 }
+                role: { type: string, enum: [student, alumni] }
+      responses:
+        '201':
+          description: Account created; confirmation may be required
+        '400':
+          $ref: '#/components/responses/ApiError'
+        '503':
+          $ref: '#/components/responses/ApiError'
+  /auth/logout:
+    post:
+      summary: Sign out and clear the session
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /auth/forgot-password:
+    post:
+      security: []
+      summary: Request a password reset email
+      requestBody:
+        $ref: '#/components/requestBodies/Email'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /auth/callback:
+    get:
+      security: []
+      summary: Exchange a Supabase auth callback code and redirect to the application
+      parameters:
+        - { in: query, name: code, schema: { type: string } }
+        - { in: query, name: next, schema: { type: string, description: Application-relative redirect path } }
+      responses:
+        '302':
+          description: Redirect to the requested application path or login on verification failure
+  /auth/reset-password:
+    post:
+      summary: Set a new password for the verified recovery session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+        '400':
+          $ref: '#/components/responses/ApiError'
+  /profile:
+    get:
+      summary: Get the current member's profile
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+    post:
+      summary: Create/update the current member's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Validated profile fields; see profileSchema in src/lib/validation.ts.
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+        '400':
+          $ref: '#/components/responses/ApiError'
+  /profile/photo:
+    post:
+      summary: Upload the current member's profile image (JPEG, PNG, or WebP; maximum 3 MB)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+        '400':
+          $ref: '#/components/responses/ApiError'
+  /profiles/{id}:
+    get:
+      summary: Get a public profile, respecting visibility and block settings
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+        '404':
+          $ref: '#/components/responses/ApiError'
+  /alumni:
+    get:
+      summary: Search approved alumni
+      parameters:
+        - { in: query, name: company, schema: { type: string } }
+        - { in: query, name: course, schema: { type: string } }
+        - { in: query, name: graduation_year, schema: { type: integer } }
+        - { in: query, name: domain, schema: { type: string } }
+        - { in: query, name: job_title, schema: { type: string } }
+        - { in: query, name: skill, schema: { type: string } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: page_size, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
+        - { in: query, name: sort, schema: { type: string, enum: [name_asc, name_desc, year_desc] } }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /requests:
+    get:
+      summary: List the current member's connection requests
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: page_size, schema: { type: integer, minimum: 1, maximum: 50 } }
+        - { in: query, name: status, schema: { type: string, enum: [pending, accepted, declined, withdrawn] } }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+    post:
+      summary: Send a connection or mentorship request (students only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [alumni_id, type, purpose, message]
+              properties:
+                alumni_id: { type: string, format: uuid }
+                type: { type: string, enum: [connection, mentorship] }
+                purpose: { type: string, minLength: 3, maxLength: 120 }
+                message: { type: string, minLength: 20, maxLength: 1500 }
+      responses:
+        '201':
+          $ref: '#/components/responses/ApiSuccess'
+        '409':
+          $ref: '#/components/responses/ApiError'
+  /requests/{id}:
+    patch:
+      summary: Accept, decline, or withdraw a request
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [accepted, declined, withdraw] }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /connections/{id}:
+    delete:
+      summary: Withdraw an active connection
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /blocks:
+    post:
+      summary: Block a member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        '201':
+          $ref: '#/components/responses/ApiSuccess'
+  /blocks/{id}:
+    delete:
+      summary: Remove a block
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /conversations:
+    get:
+      summary: List the current member's conversations
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+    post:
+      summary: Start/retrieve a conversation with a connected member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        '201':
+          $ref: '#/components/responses/ApiSuccess'
+        '403':
+          $ref: '#/components/responses/ApiError'
+  /conversations/{id}/messages:
+    get:
+      summary: Page through conversation history
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - { in: query, name: before, schema: { type: string, format: date-time } }
+        - { in: query, name: page_size, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+    post:
+      summary: Send a message through REST
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '201':
+          $ref: '#/components/responses/ApiSuccess'
+        '403':
+          $ref: '#/components/responses/ApiError'
+  /conversations/{id}/read:
+    patch:
+      summary: Mark a conversation as read
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /notifications:
+    get:
+      summary: List the current member's notifications
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /notifications/{id}:
+    patch:
+      summary: Mark a notification as read
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /opportunities:
+    get:
+      security: []
+      summary: List and filter opportunities
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: page_size, schema: { type: integer, minimum: 1, maximum: 50, default: 12 } }
+        - { in: query, name: type, schema: { type: string, enum: [internship, job, referral, event, mentorship] } }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /reports:
+    post:
+      summary: Report one profile, opportunity, or message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                target_user_id: { type: string, format: uuid }
+                opportunity_id: { type: string, format: uuid }
+                message_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 10, maxLength: 1000 }
+      responses:
+        '201':
+          $ref: '#/components/responses/ApiSuccess'
+  /admin/alumni:
+    get:
+      summary: Admin list of alumni awaiting review
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /admin/alumni/{id}:
+    patch:
+      summary: Approve or reject an alumni account
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, rejected] }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /admin/reports:
+    get:
+      summary: Admin report review queue
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /admin/reports/{id}:
+    patch:
+      summary: Review or dismiss a report
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [reviewed, dismissed] }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /admin/users/{id}:
+    patch:
+      summary: Suspend or reactivate a member
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [active, suspended] }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+  /admin/stats:
+    get:
+      summary: Admin aggregate platform statistics
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiSuccess'
+components:
+  securitySchemes:
+    supabaseSession:
+      type: apiKey
+      in: cookie
+      name: sb-<project-ref>-auth-token
+      description: Supabase SSR auth cookie(s), potentially chunked by the Supabase client.
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  requestBodies:
+    Email:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email]
+            properties:
+              email: { type: string, format: email }
+  responses:
+    ApiSuccess:
+      description: Successful request
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, requestId]
+            properties:
+              data: {}
+              meta: { type: object }
+              requestId: { type: string }
+    ApiError:
+      description: Request or service error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, requestId]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  fieldErrors: { type: object }
+              requestId: { type: string }

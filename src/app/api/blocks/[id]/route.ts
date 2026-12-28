@@ -1,0 +1,19 @@
+import { NextRequest } from 'next/server';
+import { apiError, apiSuccess, logApiError } from '@/lib/api-response';
+import { getApiMember } from '@/lib/api-auth';
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const requestId = request.headers.get('x-request-id') || crypto.randomUUID();
+  const { id } = await params;
+  if (!uuidPattern.test(id)) return apiError(404, 'BLOCK_NOT_FOUND', 'Block not found.', requestId);
+  const result = await getApiMember(requestId, ['student', 'alumni']);
+  if (result.response) return result.response;
+  const { error } = await result.member.db.rpc('unblock_user', { p_user: id });
+  if (error) {
+    logApiError(requestId, '/api/blocks/[id]', error);
+    return apiError(503, 'UNBLOCK_FAILED', 'Unable to unblock that user right now.', requestId);
+  }
+  return apiSuccess({ user_id: id, blocked: false }, requestId);
+}
