@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BriefcaseBusiness, ArrowUpRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { logApiError } from '@/lib/api-response';
+import { OpportunityForm } from '@/components/opportunity-form';
 
 type Opportunity = {
   id: string;
@@ -48,6 +49,7 @@ export default async function Opportunities({ searchParams }: { searchParams: Pr
 
   return <main className="shell opportunities-page">
     <section className="page-head"><span className="eyebrow"><BriefcaseBusiness size={13}/> FROM THE COMMUNITY</span><h1>Opportunities.</h1><p>Roles, internships, events, and mentorship shared by the RVCE network.</p></section>
+    <OpportunityForm />
     {errorMessage ? <div className="empty card" role="alert">{errorMessage}</div> :
       rows.length === 0 ? <div className="empty card"><h3>Nothing posted just yet</h3><p>Community opportunities will show up here after they’re approved.</p></div> :
       <>

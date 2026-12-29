@@ -1,6 +1,7 @@
 import { AdminAlumniReview } from '@/components/admin-alumni-review';
 import { logApiError } from '@/lib/api-response';
 import { requireAdmin } from '@/lib/auth';
+import { AdminNav } from '@/components/admin-nav';
 
 type ReviewAlumni = {
   user_id: string;
@@ -37,6 +38,7 @@ export default async function AdminAlumniQueue({ searchParams }: {
 
   return <main className="shell">
     <section className="page-head"><span className="eyebrow">ADMINISTRATION</span><h1>Alumni review.</h1><p>Approve completed alumni profiles to make them eligible for the student directory.</p></section>
+    <AdminNav active="alumni" />
     <AdminAlumniReview alumni={alumni} page={page} total={total} pageSize={20} />
   </main>;
 }

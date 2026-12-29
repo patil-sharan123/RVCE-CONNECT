@@ -156,6 +156,17 @@ export const opportunityListSchema = z.object({
     z.enum(['internship', 'job', 'referral', 'event', 'mentorship']).optional()),
 });
 
+export const opportunityCreateSchema = z.object({
+  title: z.string().trim().min(3, 'Title must be at least 3 characters.').max(160),
+  opportunity_type: z.enum(['internship', 'job', 'referral', 'event', 'mentorship']),
+  description: z.string().trim().min(20, 'Description must be at least 20 characters.').max(4000),
+  application_url: optionalUrl(),
+  deadline: z.preprocess(
+    value => value == null || (typeof value === 'string' && value.trim() === '') ? null : value,
+    z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid deadline.').nullable(),
+  ),
+});
+
 export const notificationListSchema = z.object({
   page: z.preprocess(value => value === null || value === '' ? 1 : value,
     z.coerce.number().int().min(1).max(100000)),
@@ -174,6 +185,10 @@ export const reportSubmitSchema = z.object({
 
 export const adminAlumniDecisionSchema = z.object({
   decision: z.enum(['approved', 'rejected']),
+});
+
+export const adminOpportunityDecisionSchema = z.object({
+  decision: z.enum(['published', 'rejected']),
 });
 
 export const adminReportDecisionSchema = z.object({
